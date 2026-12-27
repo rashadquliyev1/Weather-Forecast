@@ -3,288 +3,203 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>WEATHER // Ops</title>
+  <title>Weather Minimal</title>
   <style>
     :root {
-      --bg: #eef3f7;
-      --surface: #ffffff;
-      --surface-2: #f6f9fc;
-      --text: #16222d;
-      --muted: #5d6d7e;
-      --border: #c9d6e2;
-      --accent: #0b84d8;
-      --accent-soft: #e3f2fd;
-      --shadow: 0 2px 10px rgba(15, 35, 55, 0.05);
+      --bg-a: #1d2b44;
+      --bg-b: #0f131a;
+      --card: rgba(24, 30, 41, 0.78);
+      --card-2: rgba(255, 255, 255, 0.05);
+      --border: rgba(255, 255, 255, 0.11);
+      --text: #eef2f7;
+      --muted: #9aa6b8;
+      --accent: #68b5ff;
+      --input-bg: rgba(255, 255, 255, 0.06);
+      --modal-bg: #161c26;
     }
 
-    body.dark {
-      --bg: #0e141b;
-      --surface: #151d27;
-      --surface-2: #1b2532;
-      --text: #e6edf5;
-      --muted: #8fa1b5;
-      --border: #2a394a;
-      --accent: #38a3ff;
-      --accent-soft: rgba(56, 163, 255, 0.14);
-      --shadow: 0 4px 18px rgba(0, 0, 0, 0.28);
+    body.light {
+      --bg-a: #dbeafe;
+      --bg-b: #f1f5f9;
+      --card: rgba(255, 255, 255, 0.82);
+      --card-2: rgba(15, 23, 42, 0.04);
+      --border: rgba(15, 23, 42, 0.12);
+      --text: #0f172a;
+      --muted: #475569;
+      --accent: #0284c7;
+      --input-bg: rgba(15, 23, 42, 0.05);
+      --modal-bg: #ffffff;
     }
 
-    * { box-sizing: border-box; margin: 0; padding: 0; }
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: Inter, system-ui, sans-serif; }
     body {
-      font-family: "Segoe UI", Inter, system-ui, sans-serif;
-      background: var(--bg);
-      color: var(--text);
       min-height: 100vh;
-      transition: background 0.2s ease, color 0.2s ease;
-    }
-
-    /* Yuxarı zolaq (şəkillərdəki Ops header üslubu) */
-    .topbar {
-      height: 44px;
-      background: linear-gradient(90deg, #16a7d8, #46c2e8);
-      color: #072230;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      padding: 0 14px;
-      font-size: 13px;
-      font-weight: 600;
-      border-bottom: 1px solid var(--border);
-    }
-    body.dark .topbar {
-      background: #101923;
+      background: radial-gradient(circle at 20% 10%, var(--bg-a), var(--bg-b) 65%);
       color: var(--text);
-    }
-    .topbar-actions { display: flex; gap: 8px; }
-    .topbar-btn {
-      background: rgba(255,255,255,0.28);
-      border: 1px solid rgba(7,34,48,0.22);
-      color: inherit;
-      padding: 4px 10px;
-      border-radius: 6px;
-      font-size: 12px;
-      font-weight: 600;
-      cursor: pointer;
-    }
-    body.dark .topbar-btn {
-      background: var(--surface-2);
-      border-color: var(--border);
-    }
-
-    .layout {
       display: grid;
-      grid-template-columns: 270px 1fr;
-      min-height: calc(100vh - 44px);
+      place-items: center;
+      padding: 18px;
+      overflow-x: hidden;
+      position: relative;
+      transition: background 0.25s ease, color 0.25s ease;
     }
 
-    /* Sol panel */
-    .sidebar {
-      background: var(--surface);
-      border-right: 1px solid var(--border);
-      padding: 16px;
-      display: flex;
-      flex-direction: column;
-      gap: 14px;
+    /* Hava animasiyası qatı (ağ bulud silinib) */
+    .fx {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      overflow: hidden;
+      z-index: 0;
     }
-    .brand {
-      display: flex;
-      align-items: center;
-      gap: 10px;
-      padding-bottom: 12px;
-      border-bottom: 1px solid var(--border);
+    .sun-glow {
+      position: absolute;
+      top: -90px;
+      right: -90px;
+      width: 280px;
+      height: 280px;
+      border-radius: 50%;
+      background: radial-gradient(circle, rgba(255, 205, 90, 0.35), transparent 70%);
+      animation: pulse 5s ease-in-out infinite;
+      opacity: 0;
     }
-    .dot {
-      width: 10px; height: 10px; border-radius: 50%;
-      background: #10b981;
+    .drop {
+      position: absolute;
+      top: -20px;
+      width: 2px;
+      height: 14px;
+      background: rgba(130, 198, 255, 0.45);
+      border-radius: 2px;
+      animation: fall linear infinite;
+      opacity: 0;
     }
-    .brand h1 { font-size: 15px; letter-spacing: 0.04em; }
-    .brand small { display: block; font-size: 11px; color: var(--muted); }
+    body.weather-clear .sun-glow { opacity: 1; }
+    body.weather-rain .drop, body.weather-snow .drop { opacity: 1; }
+    body.weather-snow .drop {
+      width: 6px; height: 6px; border-radius: 50%;
+      background: rgba(255, 255, 255, 0.78);
+    }
 
-    .mini-grid {
-      display: grid;
-      grid-template-columns: repeat(3, 1fr);
-      gap: 6px;
-    }
-    .mini-box {
+    @keyframes pulse { 0%,100% { transform: scale(1); } 50% { transform: scale(1.12); } }
+    @keyframes fall { to { transform: translateY(110vh); } }
+
+    .app {
+      position: relative;
+      z-index: 1;
+      width: min(560px, 100%);
+      background: var(--card);
+      backdrop-filter: blur(16px);
       border: 1px solid var(--border);
-      background: var(--surface-2);
-      border-radius: 8px;
-      padding: 8px 6px;
-      text-align: center;
-    }
-    .mini-box strong { display: block; font-size: 14px; color: var(--accent); }
-    .mini-box span { font-size: 10px; color: var(--muted); }
-
-    .nav-label { font-size: 10px; color: var(--muted); letter-spacing: 0.08em; text-transform: uppercase; }
-    .nav-btn {
-      width: 100%;
-      text-align: left;
-      background: var(--surface);
-      border: 1px solid var(--border);
-      color: var(--text);
-      padding: 9px 12px;
-      border-radius: 8px;
-      font-size: 13px;
-      cursor: pointer;
-      margin-bottom: 6px;
-    }
-    .nav-btn.active {
-      border-color: var(--accent);
-      background: var(--accent-soft);
-      color: var(--accent);
-      font-weight: 600;
-    }
-
-    .sidebar-footer {
-      margin-top: auto;
-      display: flex;
-      flex-direction: column;
-      gap: 8px;
-    }
-    .action-btn {
-      width: 100%;
-      background: var(--surface);
-      border: 1px solid var(--border);
-      color: var(--text);
-      padding: 9px 12px;
-      border-radius: 8px;
-      font-size: 12px;
-      font-weight: 600;
-      cursor: pointer;
-    }
-    .action-btn.primary {
-      background: var(--accent);
-      border-color: var(--accent);
-      color: #fff;
-    }
-
-    /* Əsas sahə */
-    .main {
+      border-radius: 22px;
       padding: 20px;
-      max-width: 1120px;
-      width: 100%;
+      transition: all 0.25s ease;
     }
 
-    .card {
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: 10px;
-      padding: 16px;
-      box-shadow: var(--shadow);
-      margin-bottom: 14px;
-    }
-
-    .search-row {
+    .top {
       display: flex;
       gap: 8px;
-      margin-bottom: 14px;
+      align-items: center;
+      margin-bottom: 16px;
     }
     input, select {
-      background: var(--surface);
+      background: var(--input-bg);
       border: 1px solid var(--border);
       color: var(--text);
       padding: 9px 12px;
-      border-radius: 8px;
-      font-size: 13px;
+      border-radius: 12px;
       outline: none;
-    }
-    input:focus, select:focus { border-color: var(--accent); }
-    .search-row input { flex: 1; }
-
-    .btn {
-      background: var(--accent);
-      border: 1px solid var(--accent);
-      color: #fff;
-      padding: 9px 14px;
-      border-radius: 8px;
       font-size: 13px;
-      font-weight: 600;
-      cursor: pointer;
     }
-    .btn.secondary {
-      background: var(--surface-2);
+    .top input { flex: 1; }
+    button {
+      background: var(--card-2);
+      border: 1px solid var(--border);
       color: var(--text);
-      border-color: var(--border);
+      padding: 9px 12px;
+      border-radius: 12px;
+      cursor: pointer;
+      font-size: 13px;
     }
+    button:hover { border-color: var(--accent); }
 
     .hero {
       display: flex;
       justify-content: space-between;
       align-items: center;
-      gap: 12px;
-      flex-wrap: wrap;
+      margin-bottom: 14px;
     }
-    .temp-big { font-size: 46px; font-weight: 700; line-height: 1.05; }
-    .muted { color: var(--muted); font-size: 13px; }
+    .temp { font-size: 48px; font-weight: 700; line-height: 1; margin: 4px 0; }
+    .city { font-size: 16px; font-weight: 600; }
+    .desc { color: var(--muted); font-size: 13px; margin-top: 4px; }
+    .icon-anim { font-size: 46px; animation: floatIcon 3.5s ease-in-out infinite; }
+    @keyframes floatIcon { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-5px); } }
 
-    .stats-grid {
+    .stats {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(155px, 1fr));
-      gap: 10px;
-      margin-top: 14px;
+      grid-template-columns: repeat(auto-fit, minmax(105px, 1fr));
+      gap: 8px;
+      margin-bottom: 16px;
     }
     .stat {
+      background: var(--card-2);
       border: 1px solid var(--border);
-      background: var(--surface-2);
-      border-radius: 8px;
-      padding: 11px 12px;
+      border-radius: 12px;
+      padding: 10px;
+      text-align: center;
     }
     .stat span { display: block; font-size: 11px; color: var(--muted); margin-bottom: 3px; }
-    .stat strong { font-size: 15px; }
+    .stat strong { font-size: 13px; }
 
     .section-title {
-      font-size: 12px;
-      text-transform: uppercase;
-      letter-spacing: 0.07em;
+      font-size: 11px;
       color: var(--muted);
-      margin-bottom: 10px;
-      font-weight: 700;
+      margin: 14px 0 8px;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
     }
-
     .hourly {
       display: flex;
       gap: 8px;
       overflow-x: auto;
-      padding-bottom: 4px;
+      padding-bottom: 6px;
     }
-    .hour-item {
-      min-width: 78px;
+    .hour-card {
+      min-width: 72px;
+      background: var(--card-2);
       border: 1px solid var(--border);
-      background: var(--surface-2);
-      border-radius: 8px;
-      padding: 10px 8px;
+      border-radius: 12px;
+      padding: 8px;
       text-align: center;
       font-size: 12px;
     }
 
     .daily-list { display: flex; flex-direction: column; gap: 6px; }
-    .day-row {
+    .daily-row {
       width: 100%;
       display: grid;
-      grid-template-columns: 110px 1fr 90px 105px;
+      grid-template-columns: 92px 1fr 56px 96px;
       align-items: center;
-      gap: 10px;
-      padding: 11px 14px;
+      gap: 8px;
+      padding: 9px 12px;
+      background: var(--card-2);
       border: 1px solid var(--border);
-      background: var(--surface-2);
-      border-radius: 8px;
+      border-radius: 12px;
       color: var(--text);
       font-size: 13px;
-      cursor: pointer;
       text-align: left;
+      cursor: pointer;
     }
-    .day-row:hover, .day-row.selected {
+    .daily-row:hover, .daily-row.selected {
       border-color: var(--accent);
-      background: var(--accent-soft);
+      background: rgba(104, 181, 255, 0.12);
     }
 
-    /* Detallı gün paneli */
     .day-detail {
+      margin-top: 10px;
+      padding: 12px;
+      border-radius: 14px;
       border: 1px solid var(--accent);
-      background: var(--surface);
-      border-radius: 10px;
-      padding: 16px;
-      margin-top: 12px;
+      background: var(--card-2);
       display: none;
     }
     .day-detail.open { display: block; }
@@ -292,28 +207,35 @@
       display: flex;
       justify-content: space-between;
       align-items: center;
-      margin-bottom: 12px;
+      margin-bottom: 10px;
+    }
+
+    .footer {
+      display: flex;
+      justify-content: space-between;
+      color: var(--muted);
+      font-size: 11px;
+      margin-top: 14px;
     }
 
     /* Ayarlar modalı */
     .modal-backdrop {
       position: fixed;
       inset: 0;
-      background: rgba(8, 15, 24, 0.55);
+      background: rgba(0, 0, 0, 0.55);
       display: none;
       align-items: center;
       justify-content: center;
       padding: 16px;
-      z-index: 50;
+      z-index: 20;
     }
     .modal-backdrop.open { display: flex; }
     .modal {
-      width: min(460px, 100%);
-      background: var(--surface);
+      width: min(420px, 100%);
+      background: var(--modal-bg);
       border: 1px solid var(--border);
-      border-radius: 12px;
+      border-radius: 18px;
       padding: 18px;
-      box-shadow: var(--shadow);
     }
     .modal-head {
       display: flex;
@@ -326,122 +248,75 @@
     .field { margin-bottom: 12px; }
     .field label { display: block; font-size: 12px; color: var(--muted); margin-bottom: 5px; }
     .field input, .field select { width: 100%; }
-
-    @media (max-width: 820px) {
-      .layout { grid-template-columns: 1fr; }
-      .sidebar { border-right: none; border-bottom: 1px solid var(--border); }
-      .day-row { grid-template-columns: 80px 1fr 70px 85px; font-size: 12px; }
-    }
   </style>
 </head>
-<body>
-  <div class="topbar">
-    <span>WEATHER // Ops</span>
-    <div class="topbar-actions">
-      <button class="topbar-btn" id="openSettingsTop">Ayarlar</button>
+<body class="weather-clear">
+  <div class="fx" id="fx">
+    <div class="sun-glow"></div>
+  </div>
+
+  <main class="app">
+    <div class="top">
+      <input id="cityInput" value="Baku" placeholder="Şəhər adı..." />
+      <button id="searchBtn">Axtar</button>
+      <button id="settingsBtn">Ayarlar</button>
     </div>
-  </div>
 
-  <div class="layout">
-    <aside class="sidebar">
-      <div class="brand">
-        <span class="dot"></span>
-        <div>
-          <h1>WEATHER.OPS</h1>
-          <small id="sidebarCity">Bakı</small>
-        </div>
-      </div>
-
-      <div class="mini-grid">
-        <div class="mini-box"><strong id="miniTemp">--°</strong><span>İNDİ</span></div>
-        <div class="mini-box"><strong id="miniWind">--</strong><span>KÜLƏK</span></div>
-        <div class="mini-box"><strong id="miniRain">--%</strong><span>YAĞIŞ</span></div>
-      </div>
-
+    <section class="hero">
       <div>
-        <div class="nav-label">Bölmələr</div>
-        <button class="nav-btn active" data-view="overview">Ümumi görünüş</button>
-        <button class="nav-btn" data-view="daily">7 günlük detallı</button>
+        <div class="city" id="cityLabel">Baku</div>
+        <div class="temp" id="tempLabel">--°</div>
+        <div class="desc" id="descLabel">Yüklənir...</div>
       </div>
+      <div class="icon-anim" id="iconLabel">☀️</div>
+    </section>
 
-      <div class="sidebar-footer">
-        <button class="action-btn" id="themeQuickBtn">Rejim: Ağ</button>
-        <button class="action-btn" id="openSettingsSide">Ayarlar</button>
-        <button class="action-btn primary" id="refreshBtn">Yenilə</button>
+    <section class="stats">
+      <div class="stat"><span>Hiss edilən</span><strong id="feelsLabel">--°</strong></div>
+      <div class="stat"><span>Külək</span><strong id="windLabel">--</strong></div>
+      <div class="stat"><span>Rütubət</span><strong id="humLabel">--%</strong></div>
+      <div class="stat"><span>Günəşin çıxması</span><strong id="sunriseLabel">--:--</strong></div>
+      <div class="stat"><span>Günəşin batması</span><strong id="sunsetLabel">--:--</strong></div>
+    </section>
+
+    <div class="section-title">Növbəti 12 saat</div>
+    <div class="hourly" id="hourlyBox"></div>
+
+    <div class="section-title">7 günlük proqnoz (detallar üçün klik et)</div>
+    <div class="daily-list" id="dailyBox"></div>
+
+    <div class="day-detail" id="dayDetail">
+      <div class="day-detail-head">
+        <div>
+          <strong id="detailTitle">—</strong>
+          <div class="desc" id="detailDesc" style="margin-top:2px;">—</div>
+        </div>
+        <button id="closeDetailBtn">Bağla</button>
       </div>
-    </aside>
+      <div class="stats" id="detailStats" style="margin-bottom:10px;"></div>
+      <div class="section-title" style="margin-top:6px;">Həmin günün saatlıq proqnozu</div>
+      <div class="hourly" id="detailHourly"></div>
+    </div>
 
-    <main class="main">
-      <div class="search-row">
-        <input id="cityInput" placeholder="Şəhər adı yaz (məs: Baku, Ganja, London)..." />
-        <button class="btn" id="searchBtn">Axtar</button>
-      </div>
-
-      <section class="card" id="overviewSection">
-        <div class="hero">
-          <div>
-            <div class="muted" id="locationText">Yüklənir...</div>
-            <div style="display:flex;align-items:center;gap:12px;margin-top:4px;">
-              <span id="weatherIcon" style="font-size:42px;">🌡️</span>
-              <span class="temp-big" id="tempText">--°</span>
-            </div>
-            <div class="muted" id="descText" style="margin-top:4px;">—</div>
-          </div>
-          <div class="muted" style="text-align:right;">
-            <div id="updatedText">Son yenilənmə: --:--</div>
-            <div id="clockModeText">Rejim: 24 saat</div>
-          </div>
-        </div>
-
-        <div class="stats-grid">
-          <div class="stat"><span>Hiss edilən</span><strong id="feelsText">--°</strong></div>
-          <div class="stat"><span>Külək</span><strong id="windText">--</strong></div>
-          <div class="stat"><span>Rütubət</span><strong id="humText">--%</strong></div>
-          <div class="stat"><span>Günəşin çıxması</span><strong id="sunriseText">--:--</strong></div>
-          <div class="stat"><span>Günəşin batması</span><strong id="sunsetText">--:--</strong></div>
-        </div>
-
-        <div style="margin-top:16px;">
-          <div class="section-title">Növbəti 24 saat</div>
-          <div class="hourly" id="hourlyBox"></div>
-        </div>
-      </section>
-
-      <section class="card" id="dailySection">
-        <div class="section-title">Növbəti 7 gün (detallı baxış üçün klik et)</div>
-        <div class="daily-list" id="dailyList"></div>
-
-        <div class="day-detail" id="dayDetail">
-          <div class="day-detail-head">
-            <div>
-              <strong id="detailTitle" style="font-size:16px;">—</strong>
-              <div class="muted" id="detailDesc">—</div>
-            </div>
-            <button class="btn secondary" id="closeDetailBtn">Bağla</button>
-          </div>
-          <div class="stats-grid" id="detailStats"></div>
-          <div style="margin-top:14px;">
-            <div class="section-title">Həmin günün saatlıq proqnozu</div>
-            <div class="hourly" id="detailHourly"></div>
-          </div>
-        </div>
-      </section>
-    </main>
-  </div>
+    <div class="footer">
+      <span id="updatedLabel">Yenilənir...</span>
+      <span>Open-Meteo</span>
+    </div>
+  </main>
 
   <!-- Ayarlar Modalı -->
   <div class="modal-backdrop" id="settingsModal">
     <div class="modal">
       <div class="modal-head">
         <strong>Ayarlar</strong>
-        <button class="btn secondary" id="closeSettingsBtn">✕</button>
+        <button id="closeSettingsBtn">✕</button>
       </div>
 
       <div class="field">
         <label for="cfgTheme">Tema modu</label>
         <select id="cfgTheme">
-          <option value="light">Ağ mod</option>
           <option value="dark">Qara mod</option>
+          <option value="light">Ağ mod</option>
         </select>
       </div>
 
@@ -483,34 +358,30 @@
         </select>
       </div>
 
-      <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:16px;">
-        <button class="btn secondary" id="cancelSettingsBtn">Ləğv et</button>
-        <button class="btn" id="saveSettingsBtn">Yadda saxla</button>
+      <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:14px;">
+        <button id="cancelSettingsBtn">Ləğv et</button>
+        <button id="saveSettingsBtn" style="border-color:var(--accent);">Yadda saxla</button>
       </div>
     </div>
   </div>
 
   <script>
     const WMO = {
-      0: ["Açıq hava", "☀️"],
-      1: ["Əsasən açıq", "🌤️"],
-      2: ["Qismən buludlu", "⛅"],
-      3: ["Buludlu", "☁️"],
-      45: ["Dumanlı", "🌫️"],
-      48: ["Qırovlu duman", "🌫️"],
-      51: ["Yüngül çiskin", "🌦️"],
-      53: ["Çiskin", "🌦️"],
-      61: ["Yüngül yağış", "🌧️"],
-      63: ["Yağış", "🌧️"],
-      65: ["Güclü yağış", "🌧️"],
-      71: ["Yüngül qar", "🌨️"],
-      73: ["Qar", "🌨️"],
-      80: ["Leysan", "🌦️"],
-      95: ["Şimşəkli yağış", "⛈️"],
+      0: ["Açıq", "☀️", "clear"],
+      1: ["Əsasən açıq", "🌤️", "clear"],
+      2: ["Qismən buludlu", "⛅", "clouds"],
+      3: ["Buludlu", "☁️", "clouds"],
+      45: ["Dumanlı", "🌫️", "clouds"],
+      51: ["Çiskin", "🌦️", "rain"],
+      61: ["Yağış", "🌧️", "rain"],
+      63: ["Güclü yağış", "🌧️", "rain"],
+      71: ["Qar", "🌨️", "snow"],
+      80: ["Leysan", "🌦️", "rain"],
+      95: ["Şimşək", "⛈️", "rain"],
     };
 
     const DEFAULT_SETTINGS = {
-      theme: "light",
+      theme: "dark",
       clock: "24",
       tempUnit: "celsius",
       windUnit: "kmh",
@@ -518,12 +389,23 @@
       refreshMin: 30,
     };
 
-    let settings = { ...DEFAULT_SETTINGS, ...JSON.parse(localStorage.getItem("weather_ops_cfg") || "{}") };
+    let settings = { ...DEFAULT_SETTINGS, ...JSON.parse(localStorage.getItem("weather_minimal_cfg") || "{}") };
     let latestData = null;
     let selectedDayIdx = null;
     let refreshTimer = null;
 
     const el = (id) => document.getElementById(id);
+
+    // Yağış/qar damcıları yarat
+    const fx = el("fx");
+    for (let i = 0; i < 28; i++) {
+      const d = document.createElement("div");
+      d.className = "drop";
+      d.style.left = Math.random() * 100 + "%";
+      d.style.animationDuration = (0.7 + Math.random() * 1.1) + "s";
+      d.style.animationDelay = (Math.random() * 2) + "s";
+      fx.appendChild(d);
+    }
 
     function formatTime(isoOrHHMM) {
       const hhmm = isoOrHHMM.includes("T") ? isoOrHHMM.split("T")[1].slice(0, 5) : isoOrHHMM.slice(0, 5);
@@ -537,7 +419,7 @@
     function fmtTemp(c) {
       if (c === null || c === undefined) return "--°";
       if (settings.tempUnit === "fahrenheit") return `${Math.round((c * 9) / 5 + 32)}°F`;
-      return `${Math.round(c)}°C`;
+      return `${Math.round(c)}°`;
     }
 
     function fmtWind(kmh) {
@@ -546,92 +428,88 @@
       return `${Math.round(kmh)} km/s`;
     }
 
-    function applyTheme() {
-      document.body.classList.toggle("dark", settings.theme === "dark");
-      el("themeQuickBtn").textContent = settings.theme === "dark" ? "Rejim: Qara" : "Rejim: Ağ";
-      el("clockModeText").textContent = `Rejim: ${settings.clock === "24" ? "24 saat" : "12 saat"}`;
+    function applyTheme(weatherMode = "clear") {
+      document.body.className = `weather-${weatherMode}${settings.theme === "light" ? " light" : ""}`;
     }
 
-    async function fetchWeather(city) {
-      const geoRes = await fetch(`https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(city)}&count=1&language=az`);
-      const geo = await geoRes.json();
-      if (!geo.results?.length) throw new Error("Şəhər tapılmadı");
-      const loc = geo.results[0];
+    async function loadWeather(city = settings.city) {
+      try {
+        const geoRes = await fetch(`https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(city)}&count=1&language=az`);
+        const geo = await geoRes.json();
+        if (!geo.results?.length) throw new Error("Şəhər tapılmadı");
+        const loc = geo.results[0];
 
-      const url =
-        `https://api.open-meteo.com/v1/forecast?latitude=${loc.latitude}&longitude=${loc.longitude}` +
-        `&current=temperature_2m,apparent_temperature,relative_humidity_2m,weather_code,wind_speed_10m` +
-        `&hourly=temperature_2m,precipitation_probability,weather_code,wind_speed_10m` +
-        `&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,wind_speed_10m_max,sunrise,sunset` +
-        `&timezone=auto&forecast_days=7`;
+        const url =
+          `https://api.open-meteo.com/v1/forecast?latitude=${loc.latitude}&longitude=${loc.longitude}` +
+          `&current=temperature_2m,apparent_temperature,relative_humidity_2m,weather_code,wind_speed_10m` +
+          `&hourly=temperature_2m,precipitation_probability,weather_code` +
+          `&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,wind_speed_10m_max,sunrise,sunset` +
+          `&timezone=auto&forecast_days=7`;
 
-      const res = await fetch(url);
-      const data = await res.json();
-      latestData = { loc, data, updatedAt: new Date() };
-      renderAll();
+        const res = await fetch(url);
+        const data = await res.json();
+        latestData = { loc, data };
+        renderAll();
+      } catch (e) {
+        el("descLabel").textContent = e.message;
+      }
     }
 
     function renderAll() {
       if (!latestData) return;
-      const { loc, data, updatedAt } = latestData;
-      const cur = data.current;
-      const [desc, icon] = WMO[cur.weather_code] || ["Dəyişkən", "🌡️"];
+      const { loc, data } = latestData;
+      const c = data.current;
+      const [desc, icon, mode] = WMO[c.weather_code] || ["Dəyişkən", "🌡️", "clouds"];
+      applyTheme(mode);
 
-      el("sidebarCity").textContent = loc.name;
-      el("locationText").textContent = `${loc.name}${loc.country ? ", " + loc.country : ""}`;
-      el("weatherIcon").textContent = icon;
-      el("tempText").textContent = fmtTemp(cur.temperature_2m);
-      el("descText").textContent = desc;
+      el("cityLabel").textContent = loc.name;
+      el("tempLabel").textContent = fmtTemp(c.temperature_2m);
+      el("descLabel").textContent = desc;
+      el("iconLabel").textContent = icon;
+      el("feelsLabel").textContent = fmtTemp(c.apparent_temperature);
+      el("windLabel").textContent = fmtWind(c.wind_speed_10m);
+      el("humLabel").textContent = `${c.relative_humidity_2m}%`;
+      el("sunriseLabel").textContent = formatTime(data.daily.sunrise[0]);
+      el("sunsetLabel").textContent = formatTime(data.daily.sunset[0]);
 
-      el("feelsText").textContent = fmtTemp(cur.apparent_temperature);
-      el("windText").textContent = fmtWind(cur.wind_speed_10m);
-      el("humText").textContent = `${cur.relative_humidity_2m}%`;
-      el("sunriseText").textContent = formatTime(data.daily.sunrise[0]);
-      el("sunsetText").textContent = formatTime(data.daily.sunset[0]);
-
-      el("miniTemp").textContent = fmtTemp(cur.temperature_2m);
-      el("miniWind").textContent = fmtWind(cur.wind_speed_10m);
-      el("miniRain").textContent = `${data.daily.precipitation_probability_max[0] ?? 0}%`;
-
-      const nowStr = new Date().toTimeString().slice(0, 5);
-      el("updatedText").textContent = `Son yenilənmə: ${formatTime(nowStr)} (${updatedAt.toLocaleDateString("az-AZ")})`;
-
-      // Növbəti 24 saat
-      const hourlyBox = el("hourlyBox");
-      hourlyBox.innerHTML = "";
-      for (let i = 0; i < 24; i++) {
+      // Saatlıq
+      el("hourlyBox").innerHTML = "";
+      for (let i = 0; i < 12; i++) {
         const [, hIcon] = WMO[data.hourly.weather_code[i]] || ["", "🌡️"];
-        hourlyBox.innerHTML += `
-          <div class="hour-item">
-            <div class="muted">${formatTime(data.hourly.time[i])}</div>
-            <div style="font-size:18px;margin:4px 0;">${hIcon}</div>
+        el("hourlyBox").innerHTML += `
+          <div class="hour-card">
+            <div class="desc" style="margin:0;">${formatTime(data.hourly.time[i])}</div>
+            <div style="font-size:18px;margin:4px 0">${hIcon}</div>
             <strong>${fmtTemp(data.hourly.temperature_2m[i])}</strong>
-            <div style="font-size:11px;color:var(--accent);">💧${data.hourly.precipitation_probability[i] ?? 0}%</div>
+            <div style="color:var(--accent);font-size:11px">💧${data.hourly.precipitation_probability[i] ?? 0}%</div>
           </div>`;
       }
 
-      // 7 günlük siyahı
-      const dailyList = el("dailyList");
-      dailyList.innerHTML = "";
-      data.daily.time.forEach((dateStr, idx) => {
+      // 7 günlük
+      const dailyBox = el("dailyBox");
+      dailyBox.innerHTML = "";
+      data.daily.time.forEach((day, idx) => {
         const [dDesc, dIcon] = WMO[data.daily.weather_code[idx]] || ["", "🌡️"];
-        const dt = new Date(dateStr + "T00:00:00");
-        const label = dt.toLocaleDateString("az-AZ", { weekday: "short", day: "2-digit", month: "2-digit" });
+        const dt = new Date(day + "T00:00:00");
+        const dayLabel = dt.toLocaleDateString("az-AZ", { weekday: "short", day: "2-digit", month: "2-digit" });
         const rain = data.daily.precipitation_probability_max[idx] ?? 0;
 
         const btn = document.createElement("button");
-        btn.className = `day-row ${selectedDayIdx === idx ? "selected" : ""}`;
+        btn.className = `daily-row ${selectedDayIdx === idx ? "selected" : ""}`;
         btn.innerHTML = `
-          <strong>${label}</strong>
+          <strong>${dayLabel}</strong>
           <span>${dIcon} ${dDesc}</span>
-          <span class="muted">💧 ${rain}%</span>
+          <span class="desc" style="margin:0;">💧${rain}%</span>
           <strong style="text-align:right;">${fmtTemp(data.daily.temperature_2m_min[idx])} / ${fmtTemp(data.daily.temperature_2m_max[idx])}</strong>
         `;
         btn.onclick = () => openDayDetail(idx);
-        dailyList.appendChild(btn);
+        dailyBox.appendChild(btn);
       });
 
       if (selectedDayIdx !== null) openDayDetail(selectedDayIdx);
+
+      const nowStr = new Date().toTimeString().slice(0, 5);
+      el("updatedLabel").textContent = "Yeniləndi: " + formatTime(nowStr);
     }
 
     function openDayDetail(idx) {
@@ -642,19 +520,19 @@
       const dateStr = d.time[idx];
       const [desc, icon] = WMO[d.weather_code[idx]] || ["Dəyişkən", "🌡️"];
 
-      document.querySelectorAll(".day-row").forEach((row, i) => {
+      document.querySelectorAll(".daily-row").forEach((row, i) => {
         row.classList.toggle("selected", i === idx);
       });
 
-      el("detailTitle").textContent = `${icon} ${dateStr} — Detallı proqnoz`;
+      el("detailTitle").textContent = `${icon} ${dateStr}`;
       el("detailDesc").textContent = desc;
       el("detailStats").innerHTML = `
         <div class="stat"><span>Minimum</span><strong>${fmtTemp(d.temperature_2m_min[idx])}</strong></div>
         <div class="stat"><span>Maksimum</span><strong>${fmtTemp(d.temperature_2m_max[idx])}</strong></div>
-        <div class="stat"><span>Yağış ehtimalı</span><strong>${d.precipitation_probability_max[idx] ?? 0}%</strong></div>
+        <div class="stat"><span>Yağış</span><strong>${d.precipitation_probability_max[idx] ?? 0}%</strong></div>
         <div class="stat"><span>Maks. külək</span><strong>${fmtWind(d.wind_speed_10m_max[idx])}</strong></div>
-        <div class="stat"><span>Günəşin çıxması</span><strong>${formatTime(d.sunrise[idx])}</strong></div>
-        <div class="stat"><span>Günəşin batması</span><strong>${formatTime(d.sunset[idx])}</strong></div>
+        <div class="stat"><span>Çıxması</span><strong>${formatTime(d.sunrise[idx])}</strong></div>
+        <div class="stat"><span>Batması</span><strong>${formatTime(d.sunset[idx])}</strong></div>
       `;
 
       const detailHourly = el("detailHourly");
@@ -663,11 +541,11 @@
         if (t.startsWith(dateStr)) {
           const [, hIcon] = WMO[h.weather_code[i]] || ["", "🌡️"];
           detailHourly.innerHTML += `
-            <div class="hour-item">
-              <div class="muted">${formatTime(t)}</div>
-              <div style="font-size:17px;margin:3px 0;">${hIcon}</div>
+            <div class="hour-card">
+              <div class="desc" style="margin:0;">${formatTime(t)}</div>
+              <div style="font-size:16px;margin:3px 0">${hIcon}</div>
               <strong>${fmtTemp(h.temperature_2m[i])}</strong>
-              <div style="font-size:11px;color:var(--accent);">💧${h.precipitation_probability[i] ?? 0}%</div>
+              <div style="color:var(--accent);font-size:11px">💧${h.precipitation_probability[i] ?? 0}%</div>
             </div>`;
         }
       });
@@ -692,27 +570,13 @@
     function scheduleAutoRefresh() {
       if (refreshTimer) clearInterval(refreshTimer);
       refreshTimer = setInterval(() => {
-        const currentCity = el("cityInput").value.trim() || settings.city;
-        fetchWeather(currentCity).catch(() => {});
+        loadWeather(el("cityInput").value.trim() || settings.city);
       }, Number(settings.refreshMin) * 60 * 1000);
     }
 
-    // Hadisələr
-    el("searchBtn").onclick = () => {
-      const q = el("cityInput").value.trim() || settings.city;
-      fetchWeather(q).catch((e) => (el("descText").textContent = e.message));
-    };
+    el("searchBtn").onclick = () => loadWeather(el("cityInput").value.trim() || settings.city);
     el("cityInput").addEventListener("keydown", (e) => e.key === "Enter" && el("searchBtn").click());
-    el("refreshBtn").onclick = () => el("searchBtn").click();
-
-    el("themeQuickBtn").onclick = () => {
-      settings.theme = settings.theme === "light" ? "dark" : "light";
-      localStorage.setItem("weather_ops_cfg", JSON.stringify(settings));
-      applyTheme();
-    };
-
-    el("openSettingsTop").onclick = openSettings;
-    el("openSettingsSide").onclick = openSettings;
+    el("settingsBtn").onclick = openSettings;
     el("closeSettingsBtn").onclick = closeSettings;
     el("cancelSettingsBtn").onclick = closeSettings;
 
@@ -726,14 +590,13 @@
         city: el("cfgCity").value.trim() || "Baku",
         refreshMin: Number(el("cfgRefresh").value),
       };
-      localStorage.setItem("weather_ops_cfg", JSON.stringify(settings));
-      applyTheme();
+      localStorage.setItem("weather_minimal_cfg", JSON.stringify(settings));
       scheduleAutoRefresh();
       closeSettings();
 
       if (settings.city !== prevCity) {
         el("cityInput").value = settings.city;
-        fetchWeather(settings.city).catch(() => {});
+        loadWeather(settings.city);
       } else {
         renderAll();
       }
@@ -742,27 +605,13 @@
     el("closeDetailBtn").onclick = () => {
       selectedDayIdx = null;
       el("dayDetail").classList.remove("open");
-      document.querySelectorAll(".day-row").forEach((r) => r.classList.remove("selected"));
+      document.querySelectorAll(".daily-row").forEach((r) => r.classList.remove("selected"));
     };
 
-    document.querySelectorAll(".nav-btn").forEach((btn) => {
-      btn.onclick = () => {
-        document.querySelectorAll(".nav-btn").forEach((b) => b.classList.remove("active"));
-        btn.classList.add("active");
-        const view = btn.dataset.view;
-        if (view === "daily") {
-          el("dailySection").scrollIntoView({ behavior: "smooth" });
-        } else {
-          el("overviewSection").scrollIntoView({ behavior: "smooth" });
-        }
-      };
-    });
-
-    // Başlanğıc
     el("cityInput").value = settings.city;
-    applyTheme();
+    applyTheme("clear");
     scheduleAutoRefresh();
-    fetchWeather(settings.city).catch((e) => (el("descText").textContent = e.message));
+    loadWeather(settings.city);
   </script>
 </body>
 </html>
