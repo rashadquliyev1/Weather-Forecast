@@ -1,0 +1,323 @@
+<!doctype html>
+<html lang="az">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Weather Minimal</title>
+  <style>
+    :root {
+      --bg: #0f131a;
+      --card: rgba(24, 30, 41, 0.78);
+      --border: rgba(255, 255, 255, 0.1);
+      --text: #eef2f7;
+      --muted: #9aa6b8;
+      --accent: #68b5ff;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: Inter, system-ui, sans-serif; }
+    body {
+      min-height: 100vh;
+      background: radial-gradient(circle at 20% 10%, #1d2b44, var(--bg) 65%);
+      color: var(--text);
+      display: grid;
+      place-items: center;
+      padding: 18px;
+      overflow-x: hidden;
+      position: relative;
+    }
+
+    /* Hava animasiyası qatı */
+    .fx {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      overflow: hidden;
+      z-index: 0;
+    }
+    .sun-glow {
+      position: absolute;
+      top: -90px;
+      right: -90px;
+      width: 280px;
+      height: 280px;
+      border-radius: 50%;
+      background: radial-gradient(circle, rgba(255, 205, 90, 0.35), transparent 70%);
+      animation: pulse 5s ease-in-out infinite;
+      opacity: 0;
+    }
+    .cloud-drift {
+      position: absolute;
+      top: 12%;
+      left: -220px;
+      width: 220px;
+      height: 68px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.06);
+      filter: blur(8px);
+      animation: drift 24s linear infinite;
+      opacity: 0;
+    }
+    .drop {
+      position: absolute;
+      top: -20px;
+      width: 2px;
+      height: 14px;
+      background: rgba(130, 198, 255, 0.45);
+      border-radius: 2px;
+      animation: fall linear infinite;
+      opacity: 0;
+    }
+    body.weather-clear .sun-glow { opacity: 1; }
+    body.weather-clouds .cloud-drift { opacity: 1; }
+    body.weather-rain .drop, body.weather-snow .drop { opacity: 1; }
+    body.weather-snow .drop { width: 6px; height: 6px; border-radius: 50%; background: rgba(255,255,255,0.75); }
+
+    @keyframes pulse { 0%,100% { transform: scale(1); } 50% { transform: scale(1.12); } }
+    @keyframes drift { from { transform: translateX(0); } to { transform: translateX(130vw); } }
+    @keyframes fall { to { transform: translateY(110vh); } }
+
+    .app {
+      position: relative;
+      z-index: 1;
+      width: min(520px, 100%);
+      background: var(--card);
+      backdrop-filter: blur(16px);
+      border: 1px solid var(--border);
+      border-radius: 22px;
+      padding: 20px;
+      transition: all 0.3s ease;
+    }
+    .app.widget {
+      width: 270px;
+      padding: 16px;
+      border-radius: 18px;
+    }
+    .top {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+      margin-bottom: 16px;
+    }
+    input {
+      flex: 1;
+      background: rgba(255,255,255,0.06);
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 9px 12px;
+      border-radius: 12px;
+      outline: none;
+    }
+    button {
+      background: rgba(255,255,255,0.08);
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 9px 12px;
+      border-radius: 12px;
+      cursor: pointer;
+    }
+    button:hover { background: rgba(255,255,255,0.16); }
+
+    .hero {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 14px;
+    }
+    .temp { font-size: 48px; font-weight: 700; line-height: 1; }
+    .app.widget .temp { font-size: 36px; }
+    .city { font-size: 16px; font-weight: 600; }
+    .desc { color: var(--muted); font-size: 13px; margin-top: 4px; }
+    .icon-anim { font-size: 46px; animation: floatIcon 3.5s ease-in-out infinite; }
+    @keyframes floatIcon { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-5px); } }
+
+    .stats {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 8px;
+      margin-bottom: 16px;
+    }
+    .app.widget .stats { grid-template-columns: repeat(2, 1fr); }
+    .stat {
+      background: rgba(255,255,255,0.04);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 10px;
+      text-align: center;
+    }
+    .stat span { display: block; font-size: 11px; color: var(--muted); }
+    .stat strong { font-size: 13px; }
+
+    .details-only { display: block; }
+    .app.widget .details-only,
+    .app.widget .top input,
+    .app.widget #searchBtn { display: none; }
+
+    .section-title { font-size: 12px; color: var(--muted); margin: 12px 0 8px; text-transform: uppercase; letter-spacing: .06em; }
+    .hourly {
+      display: flex;
+      gap: 8px;
+      overflow-x: auto;
+      padding-bottom: 6px;
+    }
+    .hour-card {
+      min-width: 68px;
+      background: rgba(255,255,255,0.04);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 8px;
+      text-align: center;
+      font-size: 12px;
+    }
+    .daily-row {
+      display: flex;
+      justify-content: space-between;
+      padding: 8px 4px;
+      border-bottom: 1px solid rgba(255,255,255,0.06);
+      font-size: 13px;
+    }
+    .footer {
+      display: flex;
+      justify-content: space-between;
+      color: var(--muted);
+      font-size: 11px;
+      margin-top: 12px;
+    }
+  </style>
+</head>
+<body class="weather-clear">
+  <div class="fx" id="fx">
+    <div class="sun-glow"></div>
+    <div class="cloud-drift"></div>
+  </div>
+
+  <main class="app" id="app">
+    <div class="top">
+      <input id="cityInput" value="Baku" placeholder="Şəhər adı..." />
+      <button id="searchBtn">Axtar</button>
+      <button id="modeBtn" title="Vidcet rejimi">Widget</button>
+    </div>
+
+    <section class="hero">
+      <div>
+        <div class="city" id="cityLabel">Baku</div>
+        <div class="temp" id="tempLabel">--°</div>
+        <div class="desc" id="descLabel">Yüklənir...</div>
+      </div>
+      <div class="icon-anim" id="iconLabel">☀️</div>
+    </section>
+
+    <section class="stats">
+      <div class="stat"><span>Hiss</span><strong id="feelsLabel">--°</strong></div>
+      <div class="stat"><span>Külək</span><strong id="windLabel">-- km/s</strong></div>
+      <div class="stat" class="details-only"><span>Rütubət</span><strong id="humLabel">--%</strong></div>
+      <div class="stat" class="details-only"><span>Günəş</span><strong id="sunLabel">--:--</strong></div>
+    </section>
+
+    <div class="details-only">
+      <div class="section-title">Növbəti 12 saat</div>
+      <div class="hourly" id="hourlyBox"></div>
+
+      <div class="section-title">7 günlük</div>
+      <div id="dailyBox"></div>
+    </div>
+
+    <div class="footer">
+      <span id="updatedLabel">Yenilənir...</span>
+      <span>Open-Meteo</span>
+    </div>
+  </main>
+
+  <script>
+    const WMO = {
+      0: ["Açıq", "☀️", "clear"],
+      1: ["Əsasən açıq", "🌤️", "clear"],
+      2: ["Qismən buludlu", "⛅", "clouds"],
+      3: ["Buludlu", "☁️", "clouds"],
+      45: ["Dumanlı", "🌫️", "clouds"],
+      51: ["Çiskin", "🌦️", "rain"],
+      61: ["Yağış", "🌧️", "rain"],
+      63: ["Güclü yağış", "🌧️", "rain"],
+      71: ["Qar", "🌨️", "snow"],
+      80: ["Leysan", "🌦️", "rain"],
+      95: ["Şimşək", "⛈️", "rain"],
+    };
+
+    // Yağış/qar damcıları yarat
+    const fx = document.getElementById("fx");
+    for (let i = 0; i < 28; i++) {
+      const d = document.createElement("div");
+      d.className = "drop";
+      d.style.left = Math.random() * 100 + "%";
+      d.style.animationDuration = (0.7 + Math.random() * 1.1) + "s";
+      d.style.animationDelay = (Math.random() * 2) + "s";
+      fx.appendChild(d);
+    }
+
+    async function loadWeather(city = "Baku") {
+      try {
+        const geoRes = await fetch(`https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(city)}&count=1&language=az`);
+        const geo = await geoRes.json();
+        if (!geo.results?.length) throw new Error("Şəhər tapılmadı");
+        const { latitude, longitude, name } = geo.results[0];
+
+        const url = `https://api.open-meteo.com/v1/forecast?latitude=${latitude}&longitude=${longitude}&current=temperature_2m,apparent_temperature,relative_humidity_2m,weather_code,wind_speed_10m&hourly=temperature_2m,precipitation_probability,weather_code&daily=weather_code,temperature_2m_max,temperature_2m_min,sunrise&timezone=auto&forecast_days=7`;
+        const res = await fetch(url);
+        const data = await res.json();
+
+        const c = data.current;
+        const [desc, icon, mode] = WMO[c.weather_code] || ["Dəyişkən", "🌡️", "clouds"];
+        document.body.className = `weather-${mode}`;
+
+        cityLabel.textContent = name;
+        tempLabel.textContent = `${Math.round(c.temperature_2m)}°`;
+        descLabel.textContent = desc;
+        iconLabel.textContent = icon;
+        feelsLabel.textContent = `${Math.round(c.apparent_temperature)}°`;
+        windLabel.textContent = `${c.wind_speed_10m} km/s`;
+        humLabel.textContent = `${c.relative_humidity_2m}%`;
+        sunLabel.textContent = data.daily.sunrise[0].slice(11, 16);
+
+        // Saatlıq
+        hourlyBox.innerHTML = "";
+        for (let i = 0; i < 12; i++) {
+          const [, hIcon] = WMO[data.hourly.weather_code[i]] || ["", "🌡️"];
+          hourlyBox.innerHTML += `
+            <div class="hour-card">
+              <div>${data.hourly.time[i].slice(11, 16)}</div>
+              <div style="font-size:18px;margin:4px 0">${hIcon}</div>
+              <strong>${Math.round(data.hourly.temperature_2m[i])}°</strong>
+              <div style="color:#68b5ff;font-size:11px">💧${data.hourly.precipitation_probability[i]}%</div>
+            </div>`;
+        }
+
+        // 7 günlük
+        dailyBox.innerHTML = "";
+        data.daily.time.forEach((day, idx) => {
+          const [, dIcon] = WMO[data.daily.weather_code[idx]] || ["", "🌡️"];
+          dailyBox.innerHTML += `
+            <div class="daily-row">
+              <span>${day.slice(5)}</span>
+              <span>${dIcon}</span>
+              <strong>${Math.round(data.daily.temperature_2m_min[idx])}° / ${Math.round(data.daily.temperature_2m_max[idx])}°</strong>
+            </div>`;
+        });
+
+        updatedLabel.textContent = "Yeniləndi: " + new Date().toTimeString().slice(0, 5);
+      } catch (e) {
+        descLabel.textContent = e.message;
+      }
+    }
+
+    searchBtn.onclick = () => loadWeather(cityInput.value.trim() || "Baku");
+    cityInput.addEventListener("keydown", (e) => e.key === "Enter" && searchBtn.click());
+
+    const app = document.getElementById("app");
+    modeBtn.onclick = () => {
+      app.classList.toggle("widget");
+      modeBtn.textContent = app.classList.contains("widget") ? "Full" : "Widget";
+    };
+
+    loadWeather("Baku");
+    setInterval(() => loadWeather(cityInput.value.trim() || "Baku"), 30 * 60 * 1000);
+  </script>
+</body>
+</html>
