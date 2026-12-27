@@ -372,3 +372,397 @@
     </aside>
 
     <main class="main">
+      <div class="search-row">
+        <input id="cityInput" placeholder="Şəhər adı yaz (məs: Baku, Ganja, London)..." />
+        <button class="btn" id="searchBtn">Axtar</button>
+      </div>
+
+      <section class="card" id="overviewSection">
+        <div class="hero">
+          <div>
+            <div class="muted" id="locationText">Yüklənir...</div>
+            <div style="display:flex;align-items:center;gap:12px;margin-top:4px;">
+              <span id="weatherIcon" style="font-size:42px;">🌡️</span>
+              <span class="temp-big" id="tempText">--°</span>
+            </div>
+            <div class="muted" id="descText" style="margin-top:4px;">—</div>
+          </div>
+          <div class="muted" style="text-align:right;">
+            <div id="updatedText">Son yenilənmə: --:--</div>
+            <div id="clockModeText">Rejim: 24 saat</div>
+          </div>
+        </div>
+
+        <div class="stats-grid">
+          <div class="stat"><span>Hiss edilən</span><strong id="feelsText">--°</strong></div>
+          <div class="stat"><span>Külək</span><strong id="windText">--</strong></div>
+          <div class="stat"><span>Rütubət</span><strong id="humText">--%</strong></div>
+          <div class="stat"><span>Günəşin çıxması</span><strong id="sunriseText">--:--</strong></div>
+          <div class="stat"><span>Günəşin batması</span><strong id="sunsetText">--:--</strong></div>
+        </div>
+
+        <div style="margin-top:16px;">
+          <div class="section-title">Növbəti 24 saat</div>
+          <div class="hourly" id="hourlyBox"></div>
+        </div>
+      </section>
+
+      <section class="card" id="dailySection">
+        <div class="section-title">Növbəti 7 gün (detallı baxış üçün klik et)</div>
+        <div class="daily-list" id="dailyList"></div>
+
+        <div class="day-detail" id="dayDetail">
+          <div class="day-detail-head">
+            <div>
+              <strong id="detailTitle" style="font-size:16px;">—</strong>
+              <div class="muted" id="detailDesc">—</div>
+            </div>
+            <button class="btn secondary" id="closeDetailBtn">Bağla</button>
+          </div>
+          <div class="stats-grid" id="detailStats"></div>
+          <div style="margin-top:14px;">
+            <div class="section-title">Həmin günün saatlıq proqnozu</div>
+            <div class="hourly" id="detailHourly"></div>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Ayarlar Modalı -->
+  <div class="modal-backdrop" id="settingsModal">
+    <div class="modal">
+      <div class="modal-head">
+        <strong>Ayarlar</strong>
+        <button class="btn secondary" id="closeSettingsBtn">✕</button>
+      </div>
+
+      <div class="field">
+        <label for="cfgTheme">Tema modu</label>
+        <select id="cfgTheme">
+          <option value="light">Ağ mod</option>
+          <option value="dark">Qara mod</option>
+        </select>
+      </div>
+
+      <div class="field">
+        <label for="cfgClock">Saat rejimi</label>
+        <select id="cfgClock">
+          <option value="24">24 saat</option>
+          <option value="12">12 saat (AM/PM)</option>
+        </select>
+      </div>
+
+      <div class="field">
+        <label for="cfgTempUnit">Temperatur vahidi</label>
+        <select id="cfgTempUnit">
+          <option value="celsius">Selsi (°C)</option>
+          <option value="fahrenheit">Farenheyt (°F)</option>
+        </select>
+      </div>
+
+      <div class="field">
+        <label for="cfgWindUnit">Külək vahidi</label>
+        <select id="cfgWindUnit">
+          <option value="kmh">km/saat</option>
+          <option value="ms">m/s</option>
+        </select>
+      </div>
+
+      <div class="field">
+        <label for="cfgCity">Defolt şəhər</label>
+        <input id="cfgCity" placeholder="Baku" />
+      </div>
+
+      <div class="field">
+        <label for="cfgRefresh">Avtomatik yenilənmə (dəqiqə)</label>
+        <select id="cfgRefresh">
+          <option value="15">15 dəqiqə</option>
+          <option value="30">30 dəqiqə</option>
+          <option value="60">60 dəqiqə</option>
+        </select>
+      </div>
+
+      <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:16px;">
+        <button class="btn secondary" id="cancelSettingsBtn">Ləğv et</button>
+        <button class="btn" id="saveSettingsBtn">Yadda saxla</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const WMO = {
+      0: ["Açıq hava", "☀️"],
+      1: ["Əsasən açıq", "🌤️"],
+      2: ["Qismən buludlu", "⛅"],
+      3: ["Buludlu", "☁️"],
+      45: ["Dumanlı", "🌫️"],
+      48: ["Qırovlu duman", "🌫️"],
+      51: ["Yüngül çiskin", "🌦️"],
+      53: ["Çiskin", "🌦️"],
+      61: ["Yüngül yağış", "🌧️"],
+      63: ["Yağış", "🌧️"],
+      65: ["Güclü yağış", "🌧️"],
+      71: ["Yüngül qar", "🌨️"],
+      73: ["Qar", "🌨️"],
+      80: ["Leysan", "🌦️"],
+      95: ["Şimşəkli yağış", "⛈️"],
+    };
+
+    const DEFAULT_SETTINGS = {
+      theme: "light",
+      clock: "24",
+      tempUnit: "celsius",
+      windUnit: "kmh",
+      city: "Baku",
+      refreshMin: 30,
+    };
+
+    let settings = { ...DEFAULT_SETTINGS, ...JSON.parse(localStorage.getItem("weather_ops_cfg") || "{}") };
+    let latestData = null;
+    let selectedDayIdx = null;
+    let refreshTimer = null;
+
+    const el = (id) => document.getElementById(id);
+
+    function formatTime(isoOrHHMM) {
+      const hhmm = isoOrHHMM.includes("T") ? isoOrHHMM.split("T")[1].slice(0, 5) : isoOrHHMM.slice(0, 5);
+      if (settings.clock === "24") return hhmm;
+      let [h, m] = hhmm.split(":").map(Number);
+      const suffix = h >= 12 ? "PM" : "AM";
+      h = h % 12 || 12;
+      return `${h}:${String(m).padStart(2, "0")} ${suffix}`;
+    }
+
+    function fmtTemp(c) {
+      if (c === null || c === undefined) return "--°";
+      if (settings.tempUnit === "fahrenheit") return `${Math.round((c * 9) / 5 + 32)}°F`;
+      return `${Math.round(c)}°C`;
+    }
+
+    function fmtWind(kmh) {
+      if (kmh === null || kmh === undefined) return "--";
+      if (settings.windUnit === "ms") return `${(kmh / 3.6).toFixed(1)} m/s`;
+      return `${Math.round(kmh)} km/s`;
+    }
+
+    function applyTheme() {
+      document.body.classList.toggle("dark", settings.theme === "dark");
+      el("themeQuickBtn").textContent = settings.theme === "dark" ? "Rejim: Qara" : "Rejim: Ağ";
+      el("clockModeText").textContent = `Rejim: ${settings.clock === "24" ? "24 saat" : "12 saat"}`;
+    }
+
+    async function fetchWeather(city) {
+      const geoRes = await fetch(`https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(city)}&count=1&language=az`);
+      const geo = await geoRes.json();
+      if (!geo.results?.length) throw new Error("Şəhər tapılmadı");
+      const loc = geo.results[0];
+
+      const url =
+        `https://api.open-meteo.com/v1/forecast?latitude=${loc.latitude}&longitude=${loc.longitude}` +
+        `&current=temperature_2m,apparent_temperature,relative_humidity_2m,weather_code,wind_speed_10m` +
+        `&hourly=temperature_2m,precipitation_probability,weather_code,wind_speed_10m` +
+        `&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,wind_speed_10m_max,sunrise,sunset` +
+        `&timezone=auto&forecast_days=7`;
+
+      const res = await fetch(url);
+      const data = await res.json();
+      latestData = { loc, data, updatedAt: new Date() };
+      renderAll();
+    }
+
+    function renderAll() {
+      if (!latestData) return;
+      const { loc, data, updatedAt } = latestData;
+      const cur = data.current;
+      const [desc, icon] = WMO[cur.weather_code] || ["Dəyişkən", "🌡️"];
+
+      el("sidebarCity").textContent = loc.name;
+      el("locationText").textContent = `${loc.name}${loc.country ? ", " + loc.country : ""}`;
+      el("weatherIcon").textContent = icon;
+      el("tempText").textContent = fmtTemp(cur.temperature_2m);
+      el("descText").textContent = desc;
+
+      el("feelsText").textContent = fmtTemp(cur.apparent_temperature);
+      el("windText").textContent = fmtWind(cur.wind_speed_10m);
+      el("humText").textContent = `${cur.relative_humidity_2m}%`;
+      el("sunriseText").textContent = formatTime(data.daily.sunrise[0]);
+      el("sunsetText").textContent = formatTime(data.daily.sunset[0]);
+
+      el("miniTemp").textContent = fmtTemp(cur.temperature_2m);
+      el("miniWind").textContent = fmtWind(cur.wind_speed_10m);
+      el("miniRain").textContent = `${data.daily.precipitation_probability_max[0] ?? 0}%`;
+
+      const nowStr = new Date().toTimeString().slice(0, 5);
+      el("updatedText").textContent = `Son yenilənmə: ${formatTime(nowStr)} (${updatedAt.toLocaleDateString("az-AZ")})`;
+
+      // Növbəti 24 saat
+      const hourlyBox = el("hourlyBox");
+      hourlyBox.innerHTML = "";
+      for (let i = 0; i < 24; i++) {
+        const [, hIcon] = WMO[data.hourly.weather_code[i]] || ["", "🌡️"];
+        hourlyBox.innerHTML += `
+          <div class="hour-item">
+            <div class="muted">${formatTime(data.hourly.time[i])}</div>
+            <div style="font-size:18px;margin:4px 0;">${hIcon}</div>
+            <strong>${fmtTemp(data.hourly.temperature_2m[i])}</strong>
+            <div style="font-size:11px;color:var(--accent);">💧${data.hourly.precipitation_probability[i] ?? 0}%</div>
+          </div>`;
+      }
+
+      // 7 günlük siyahı
+      const dailyList = el("dailyList");
+      dailyList.innerHTML = "";
+      data.daily.time.forEach((dateStr, idx) => {
+        const [dDesc, dIcon] = WMO[data.daily.weather_code[idx]] || ["", "🌡️"];
+        const dt = new Date(dateStr + "T00:00:00");
+        const label = dt.toLocaleDateString("az-AZ", { weekday: "short", day: "2-digit", month: "2-digit" });
+        const rain = data.daily.precipitation_probability_max[idx] ?? 0;
+
+        const btn = document.createElement("button");
+        btn.className = `day-row ${selectedDayIdx === idx ? "selected" : ""}`;
+        btn.innerHTML = `
+          <strong>${label}</strong>
+          <span>${dIcon} ${dDesc}</span>
+          <span class="muted">💧 ${rain}%</span>
+          <strong style="text-align:right;">${fmtTemp(data.daily.temperature_2m_min[idx])} / ${fmtTemp(data.daily.temperature_2m_max[idx])}</strong>
+        `;
+        btn.onclick = () => openDayDetail(idx);
+        dailyList.appendChild(btn);
+      });
+
+      if (selectedDayIdx !== null) openDayDetail(selectedDayIdx);
+    }
+
+    function openDayDetail(idx) {
+      if (!latestData) return;
+      selectedDayIdx = idx;
+      const d = latestData.data.daily;
+      const h = latestData.data.hourly;
+      const dateStr = d.time[idx];
+      const [desc, icon] = WMO[d.weather_code[idx]] || ["Dəyişkən", "🌡️"];
+
+      document.querySelectorAll(".day-row").forEach((row, i) => {
+        row.classList.toggle("selected", i === idx);
+      });
+
+      el("detailTitle").textContent = `${icon} ${dateStr} — Detallı proqnoz`;
+      el("detailDesc").textContent = desc;
+      el("detailStats").innerHTML = `
+        <div class="stat"><span>Minimum</span><strong>${fmtTemp(d.temperature_2m_min[idx])}</strong></div>
+        <div class="stat"><span>Maksimum</span><strong>${fmtTemp(d.temperature_2m_max[idx])}</strong></div>
+        <div class="stat"><span>Yağış ehtimalı</span><strong>${d.precipitation_probability_max[idx] ?? 0}%</strong></div>
+        <div class="stat"><span>Maks. külək</span><strong>${fmtWind(d.wind_speed_10m_max[idx])}</strong></div>
+        <div class="stat"><span>Günəşin çıxması</span><strong>${formatTime(d.sunrise[idx])}</strong></div>
+        <div class="stat"><span>Günəşin batması</span><strong>${formatTime(d.sunset[idx])}</strong></div>
+      `;
+
+      const detailHourly = el("detailHourly");
+      detailHourly.innerHTML = "";
+      h.time.forEach((t, i) => {
+        if (t.startsWith(dateStr)) {
+          const [, hIcon] = WMO[h.weather_code[i]] || ["", "🌡️"];
+          detailHourly.innerHTML += `
+            <div class="hour-item">
+              <div class="muted">${formatTime(t)}</div>
+              <div style="font-size:17px;margin:3px 0;">${hIcon}</div>
+              <strong>${fmtTemp(h.temperature_2m[i])}</strong>
+              <div style="font-size:11px;color:var(--accent);">💧${h.precipitation_probability[i] ?? 0}%</div>
+            </div>`;
+        }
+      });
+
+      el("dayDetail").classList.add("open");
+    }
+
+    function openSettings() {
+      el("cfgTheme").value = settings.theme;
+      el("cfgClock").value = settings.clock;
+      el("cfgTempUnit").value = settings.tempUnit;
+      el("cfgWindUnit").value = settings.windUnit;
+      el("cfgCity").value = settings.city;
+      el("cfgRefresh").value = String(settings.refreshMin);
+      el("settingsModal").classList.add("open");
+    }
+
+    function closeSettings() {
+      el("settingsModal").classList.remove("open");
+    }
+
+    function scheduleAutoRefresh() {
+      if (refreshTimer) clearInterval(refreshTimer);
+      refreshTimer = setInterval(() => {
+        const currentCity = el("cityInput").value.trim() || settings.city;
+        fetchWeather(currentCity).catch(() => {});
+      }, Number(settings.refreshMin) * 60 * 1000);
+    }
+
+    // Hadisələr
+    el("searchBtn").onclick = () => {
+      const q = el("cityInput").value.trim() || settings.city;
+      fetchWeather(q).catch((e) => (el("descText").textContent = e.message));
+    };
+    el("cityInput").addEventListener("keydown", (e) => e.key === "Enter" && el("searchBtn").click());
+    el("refreshBtn").onclick = () => el("searchBtn").click();
+
+    el("themeQuickBtn").onclick = () => {
+      settings.theme = settings.theme === "light" ? "dark" : "light";
+      localStorage.setItem("weather_ops_cfg", JSON.stringify(settings));
+      applyTheme();
+    };
+
+    el("openSettingsTop").onclick = openSettings;
+    el("openSettingsSide").onclick = openSettings;
+    el("closeSettingsBtn").onclick = closeSettings;
+    el("cancelSettingsBtn").onclick = closeSettings;
+
+    el("saveSettingsBtn").onclick = () => {
+      const prevCity = settings.city;
+      settings = {
+        theme: el("cfgTheme").value,
+        clock: el("cfgClock").value,
+        tempUnit: el("cfgTempUnit").value,
+        windUnit: el("cfgWindUnit").value,
+        city: el("cfgCity").value.trim() || "Baku",
+        refreshMin: Number(el("cfgRefresh").value),
+      };
+      localStorage.setItem("weather_ops_cfg", JSON.stringify(settings));
+      applyTheme();
+      scheduleAutoRefresh();
+      closeSettings();
+
+      if (settings.city !== prevCity) {
+        el("cityInput").value = settings.city;
+        fetchWeather(settings.city).catch(() => {});
+      } else {
+        renderAll();
+      }
+    };
+
+    el("closeDetailBtn").onclick = () => {
+      selectedDayIdx = null;
+      el("dayDetail").classList.remove("open");
+      document.querySelectorAll(".day-row").forEach((r) => r.classList.remove("selected"));
+    };
+
+    document.querySelectorAll(".nav-btn").forEach((btn) => {
+      btn.onclick = () => {
+        document.querySelectorAll(".nav-btn").forEach((b) => b.classList.remove("active"));
+        btn.classList.add("active");
+        const view = btn.dataset.view;
+        if (view === "daily") {
+          el("dailySection").scrollIntoView({ behavior: "smooth" });
+        } else {
+          el("overviewSection").scrollIntoView({ behavior: "smooth" });
+        }
+      };
+    });
+
+    // Başlanğıc
+    el("cityInput").value = settings.city;
+    applyTheme();
+    scheduleAutoRefresh();
+    fetchWeather(settings.city).catch((e) => (el("descText").textContent = e.message));
+  </script>
+</body>
+</html>
